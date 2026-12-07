@@ -110,7 +110,7 @@ function applyTheme(){var t=S.set.theme,dark;
 
 /* ---------- nav ---------- */
 var TABS=[["home","🏠","Главная"],["lessons","📚","Курсы"],["train","⚡","Тренинг"],["stats","📊","Успехи"],["settings","⚙️","Ещё"]];
-var PARENT={lesson:"course",course:"lessons",xlesson:"course",schulte:"train",pacer:"train",test:"train",vision:"train",memory:"train",redblack:"train",stroop:"train",reader:"train",words:"train",wnew:"words",wcheck:"words",wlist:"words",anagram:"train",mathgame:"train"};
+var PARENT={lesson:"course",course:"lessons",xlesson:"course",schulte:"train",pacer:"train",test:"train",vision:"train",memory:"train",redblack:"train",stroop:"train",reader:"train",words:"train",wnew:"words",wcheck:"words",wlist:"words",anagram:"train",mathgame:"train",poker:"train",tictac:"train",duel:"train"};
 var cur="home",cleanup=null,ready=false;
 function go(name,arg){if(typeof cleanup==="function"){try{cleanup()}catch(e){}}cleanup=null;cur=name;
  var v=$("#view");v.innerHTML="";v.scrollTop=0;var el=document.createElement("div");el.className="screen";v.appendChild(el);
@@ -626,10 +626,12 @@ R.wcheck=function(el){
  var rs=$("#rs");
  rs.appendChild(btn("Проверить","",function(){var t=wnorm($("#ans").value);if(!t)return;
   if(mode===0){var a=wnorm(w[0]);finish(t===a||(t.length>=5&&t.slice(0,6)===a.slice(0,6)),t===a?"Верно!":"Не совсем")}
-  else{var st={"это":1,"что":1,"как":1,"для":1,"или":1,"при":1,"его":1,"она":1,"они":1,"так":1,"быть":1,"когда":1},keys={},hit=0;
-   wnorm(w[1]).split(" ").forEach(function(x){if(x.length>3&&!st[x])keys[x.slice(0,5)]=1});
-   t.split(" ").forEach(function(x){if(x.length>3&&keys[x.slice(0,5)])hit++});
-   finish(hit>=1&&t.split(" ").length>=2,hit>=1?"Похоже на правду!":"Не очень совпало")}}));
+  else{var st={"это":1,"что":1,"как":1,"для":1,"или":1,"при":1,"его":1,"она":1,"они":1,"так":1,"быть":1,"когда":1,"очень":1,"время":1,"который":1,"можно":1,"кто":1},keys={},nk=0,hit=0,m=wnorm(w[1]);
+   m.split(" ").forEach(function(x){if(x.length>3&&!st[x]&&!keys[x.slice(0,5)]){keys[x.slice(0,5)]=1;nk++}});
+   t.split(" ").forEach(function(x){if(x.length>3&&keys[x.slice(0,5)]){hit++;keys[x.slice(0,5)]=0}});
+   var ant=[["долг","корот"],["больш","мал"],["быстр","медлен"],["постоян","времен"],["сильн","слаб"]],bad_=ant.some(function(p){return(m.indexOf(p[0])>=0&&t.indexOf(p[1])>=0&&m.indexOf(p[1])<0)||(m.indexOf(p[1])>=0&&t.indexOf(p[0])>=0&&m.indexOf(p[0])<0)});
+   var okk=!bad_&&hit>=2&&hit/Math.max(nk,1)>=.3;
+   finish(okk,okk?"Похоже на правду!":"Не очень совпало")}}));
  rs.appendChild(btn("🤷 Не помню","sec",function(){finish(false,"Ответ")}));
 };
 
@@ -698,6 +700,152 @@ BADGES.push(["💡","Запомнено 10 слов",function(){return WS().k.le
 var oldStats2=R.stats;
 R.stats=function(el){oldStats2(el);var b=S.ex.best,c=document.createElement("div");c.className="card";
  c.innerHTML="<b>Слова и счёт</b>"+[["💡 Запомнено слов",WS().k.length],["➕ Счёт",b.mathgame?b.mathgame+" очков":"—"],["🔠 Анаграммы",b.anagram?b.anagram+" очков":"—"]].map(function(x){return "<div class='tog'><span>"+x[0]+"</span><b>"+x[1]+"</b></div>"}).join("");el.appendChild(c)};
+
+/* ===== EXT3: игры на двоих, покер ===== */
+function shareApp(){var u="https://t.me/minuspoltos3bot",t="Давай сыграем: скорочтение, покер и тренажёры прямо в Telegram!";
+ var l="https://t.me/share/url?url="+encodeURIComponent(u)+"&text="+encodeURIComponent(t);
+ try{if(window.Telegram&&Telegram.WebApp&&Telegram.WebApp.openTelegramLink)return Telegram.WebApp.openTelegramLink(l)}catch(e){}window.open(l,"_blank")}
+
+/* --- Покер: Техасский холдем против компьютера --- */
+var SU=["♠","♥","♦","♣"],RK=["","","2","3","4","5","6","7","8","9","10","J","Q","K","A"];
+function mkDeck(){var d=[];for(var s=0;s<4;s++)for(var r=2;r<=14;r++)d.push({r:r,s:s});return d}
+function ev5(c){var r=c.map(function(x){return x.r}).sort(function(a,b){return b-a}),fl=c.every(function(x){return x.s===c[0].s}),cnt={};
+ r.forEach(function(x){cnt[x]=(cnt[x]||0)+1});
+ var g=Object.keys(cnt).map(function(k){return[cnt[k],+k]}).sort(function(a,b){return b[0]-a[0]||b[1]-a[1]}),st=0;
+ var u=r.filter(function(x,i){return r.indexOf(x)===i});
+ if(u.length===5){if(u[0]-u[4]===4)st=u[0];else if(u[0]===14&&u[1]===5)st=5}
+ var cat=st&&fl?8:g[0][0]===4?7:g[0][0]===3&&g[1][0]===2?6:fl?5:st?4:g[0][0]===3?3:g[0][0]===2&&g[1][0]===2?2:g[0][0]===2?1:0;
+ var tb=st?[st]:g.map(function(x){return x[1]});var v=cat;for(var i=0;i<5;i++)v=v*15+(tb[i]||0);return v}
+function ev7(c){var best=0,n=c.length;
+ for(var a=0;a<n-4;a++)for(var b=a+1;b<n-3;b++)for(var d=b+1;d<n-2;d++)for(var e=d+1;e<n-1;e++)for(var f=e+1;f<n;f++){var v=ev5([c[a],c[b],c[d],c[e],c[f]]);if(v>best)best=v}return best}
+var HN=["Старшая карта","Пара","Две пары","Тройка","Стрит","Флеш","Фулл-хаус","Каре","Стрит-флеш"];
+function hname(c){var v=ev7(c),k=0;for(var i=0;i<5;i++)v=Math.floor(v/15);return HN[v]}
+function equity(h,board,n){var used=h.concat(board),d=mkDeck().filter(function(x){return!used.some(function(u){return u.r===x.r&&u.s===x.s})}),w=0;
+ for(var i=0;i<n;i++){shuf(d);var o=d.slice(0,2),b=board.concat(d.slice(2,2+5-board.length));var a=ev7(h.concat(b)),c=ev7(o.concat(b));w+=a>c?1:a===c?.5:0}return w/n}
+function cardEl(c,hide){var d=document.createElement("div");d.style.cssText="display:inline-block;width:52px;height:74px;border-radius:9px;margin:3px;text-align:center;font-weight:800;font-size:20px;line-height:1.1;padding-top:10px;box-sizing:border-box;box-shadow:0 2px 8px rgba(0,0,0,.3);";
+ if(hide||!c){d.style.background="linear-gradient(135deg,#4da3ff,#7c6cff)";d.style.color="#fff";d.style.paddingTop="22px";d.textContent="🂠";return d}
+ d.style.background="#fff";d.style.color=(c.s===1||c.s===2)?"#d63a4d":"#202233";d.innerHTML=RK[c.r]+"<br>"+SU[c.s];return d}
+
+R.poker=function(el){
+ gameHead(el,"🃏 Покер","Техасский холдем один на один против компьютера. Стартовый стек 1000 фишек, блайнды 20/40.");
+ var G;
+ function start(){G={pc:1000,ac:1000,btn:0,hands:0,log:""};hand()}
+ function hand(){
+  if(G.pc<=0||G.ac<=0)return over();
+  G.hands++;G.btn^=1;G.deck=shuf(mkDeck());G.ph=[G.deck.pop(),G.deck.pop()];G.ah=[G.deck.pop(),G.deck.pop()];G.board=[];G.pot=0;G.pb=0;G.ab=0;G.st=0;G.show=false;G.msg="";G.fin=false;
+  var sb=G.btn===0?"p":"a";post(sb,20);post(sb==="p"?"a":"p",40);G.acted=0;G.raises=0;G.turn=sb;G.msg="Новая раздача";next()}
+ function post(w,n){if(w==="p"){n=Math.min(n,G.pc);G.pc-=n;G.pb+=n;G.pot+=n}else{n=Math.min(n,G.ac);G.ac-=n;G.ab+=n;G.pot+=n}}
+ function render(){var g=$("#gm");g.innerHTML="";
+  var t=document.createElement("div");t.className="card";t.style.textAlign="center";
+  t.innerHTML="<div class='mut'>Раздача "+G.hands+" · банк <b>"+G.pot+"</b></div><div class='mut'>Компьютер: <b>"+G.ac+"</b> 🪙"+(G.btn===1?" (дилер)":"")+"</div>";
+  var ar=document.createElement("div");G.ah.forEach(function(c){ar.appendChild(cardEl(c,!G.show))});t.appendChild(ar);
+  var bd=document.createElement("div");bd.style.minHeight="82px";bd.style.margin="6px 0";G.board.forEach(function(c){bd.appendChild(cardEl(c))});t.appendChild(bd);
+  var pr=document.createElement("div");G.ph.forEach(function(c){pr.appendChild(cardEl(c))});t.appendChild(pr);
+  var hn=G.board.length>=3?hname(G.ph.concat(G.board)):"";
+  t.innerHTML+="";var inf=document.createElement("div");inf.innerHTML="<div class='mut'>Вы: <b>"+G.pc+"</b> 🪙"+(G.btn===0?" (дилер)":"")+(hn?" · "+hn:"")+"</div><div style='margin-top:6px'>"+esc(G.msg)+"</div>";t.appendChild(inf);g.appendChild(t);
+  var ab=document.createElement("div");g.appendChild(ab);
+  if(G.fin){ab.appendChild(btn("▶ Следующая раздача","",hand));return}
+  var tc=G.ab-G.pb,mx=Math.min(G.pc,G.ac+Math.max(0,tc));
+  if(tc>0){ab.appendChild(btn("✅ Колл "+Math.min(tc,G.pc),"",function(){act("call")}));
+   if(G.pc>tc&&G.ac>0&&G.raises<3)ab.appendChild(btn("⬆️ Рейз до "+Math.min(G.pb+G.pc,G.ab+Math.max(40,G.pot)),"sec",function(){act("raise")}));
+   ab.appendChild(btn("🏳 Фолд","sec",function(){act("fold")}))}
+  else{ab.appendChild(btn("✔ Чек","",function(){act("check")}));
+   if(G.pc>0&&G.ac>0){ab.appendChild(btn("⬆️ Ставка "+Math.min(G.pc,Math.max(40,Math.floor(G.pot/2))),"sec",function(){act("bet",Math.max(40,Math.floor(G.pot/2)))}));
+    ab.appendChild(btn("🔥 Ставка "+Math.min(G.pc,G.pot),"sec",function(){act("bet",G.pot)}))}}}
+ function act(a,n){var w=G.turn;
+  if(w==="p"){
+   if(a==="fold"){G.msg="Вы сбросили карты";return win("a")}
+   if(a==="check"){G.acted++;G.msg="Вы: чек"}
+   else if(a==="call"){post("p",G.ab-G.pb);G.acted=9;G.msg="Вы: колл"}
+   else if(a==="bet"){post("p",Math.min(n,G.pc,G.ac));G.acted=1;G.raises++;G.msg="Вы: ставка"}
+   else{post("p",Math.min(G.pc,G.ab-G.pb+Math.max(40,G.pot)));G.acted=1;G.raises++;G.msg="Вы: рейз"}
+   G.turn="a"}
+  else{
+   if(a==="fold"){G.msg="Компьютер сбросил карты";return win("p")}
+   if(a==="check"){G.acted++;G.msg="Компьютер: чек"}
+   else if(a==="call"){post("a",G.pb-G.ab);G.acted=9;G.msg="Компьютер: колл"}
+   else{post("a",Math.min(G.ac,Math.max(G.pb-G.ab,0)+n));G.acted=1;G.raises++;G.msg="Компьютер: "+(G.pb>0&&n>0?"ставка/рейз":"ставка")+" "+(G.ab)}
+   G.turn="p"}
+  if(G.acted>=2||G.acted===9)return street();
+  next()}
+ function next(){
+  if(G.turn==="p"){render();return}
+  render();var tmr=setTimeout(aiMove,700);cleanup=function(){clearTimeout(tmr)}}
+ function aiMove(){var tc=G.pb-G.ab,eq=equity(G.ah,G.board,120),pot=G.pot+tc;
+  var odds=tc/(pot+tc||1),r=Math.random();
+  if(tc>0){if(G.ac<=0)return act("call");
+   if(eq<odds-.02&&r>.12)return act("fold");
+   if(eq>.75&&G.raises<3&&G.ac>tc&&r<.7)return act("raise",Math.max(40,Math.floor(G.pot*.7)));
+   return act("call")}
+  if(eq>.62&&G.ac>0&&r<.75)return act("bet",Math.max(40,Math.floor(G.pot*(eq>.8?.9:.5))));
+  if(eq<.3&&r<.1&&G.ac>0)return act("bet",Math.max(40,Math.floor(G.pot*.6)));
+  act("check")}
+ function street(){
+  if(G.pc===0||G.ac===0){while(G.board.length<5)G.board.push(G.deck.pop());return showdown()}
+  G.st++;G.pb=0;G.ab=0;G.acted=0;G.raises=0;
+  if(G.st===1)G.board.push(G.deck.pop(),G.deck.pop(),G.deck.pop());else if(G.st<4)G.board.push(G.deck.pop());else return showdown();
+  G.turn=G.btn===0?"a":"p";G.msg="Новая улица";next()}
+ function showdown(){G.show=true;var a=ev7(G.ph.concat(G.board)),b=ev7(G.ah.concat(G.board));
+  if(a>b){G.msg="🏆 Вы выиграли: "+hname(G.ph.concat(G.board))+" против "+hname(G.ah.concat(G.board));win("p",1)}
+  else if(b>a){G.msg="Компьютер выиграл: "+hname(G.ah.concat(G.board))+" против "+hname(G.ph.concat(G.board));win("a",1)}
+  else{G.pc+=Math.floor(G.pot/2);G.ac+=G.pot-Math.floor(G.pot/2);G.pot=0;G.msg="Ничья, банк делится";G.fin=true;render()}}
+ function win(w,sd){if(w==="p")G.pc+=G.pot;else G.ac+=G.pot;G.pot=0;G.fin=true;if(!sd)G.show=false;
+  if(w==="p"){good()}else bad();render();
+  if(G.pc<=0||G.ac<=0){setTimeout(over,900)}}
+ function over(){var won=G.ac<=0,ch=G.pc;if(won){S.ex.pokerWins=(S.ex.pokerWins||0)+1}setBest("poker",ch);addXP(won?30:8,"poker");
+  resultCard(won?"🏆 Вы разорили компьютера!":"Фишки закончились",["Раздач сыграно: <b>"+G.hands+"</b>","Победы над компьютером: "+(S.ex.pokerWins||0)],start);
+  $("#gm").appendChild(btn("📨 Позвать друга сыграть","sec",shareApp))}
+ start();
+};
+
+/* --- Крестики-нолики --- */
+R.tictac=function(el){
+ gameHead(el,"❎ Крестики-нолики","Играйте вдвоём на одном телефоне или против компьютера.");
+ var g=$("#gm");g.appendChild(btn("👥 Вдвоём","",function(){play(false)}));g.appendChild(btn("🤖 Против компьютера","sec",function(){play(true)}));
+ function win(b){var L=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];for(var i=0;i<8;i++){var l=L[i];if(b[l[0]]&&b[l[0]]===b[l[1]]&&b[l[1]]===b[l[2]])return b[l[0]]}return b.indexOf("")<0?"d":""}
+ function mm(b,p){var w=win(b);if(w==="X")return -1;if(w==="O")return 1;if(w==="d")return 0;var best=p==="O"?-2:2;
+  for(var i=0;i<9;i++)if(!b[i]){b[i]=p;var v=mm(b,p==="O"?"X":"O");b[i]="";if(p==="O"?v>best:v<best)best=v}return best}
+ function play(ai){var b=["","","","","","","","",""],t="X",sc=S.ex.tt||(S.ex.tt={X:0,O:0}),over=false,g=$("#gm");
+  function draw(){var w=win(b);over=!!w;
+   g.innerHTML="<div class='card' style='text-align:center'>"+(w?(w==="d"?"Ничья":"🏆 Победили "+(w==="X"?"❌":"⭕")):"Ходит "+(t==="X"?"❌":"⭕"))+"<div class='mut'>Счёт ❌ "+sc.X+" : "+sc.O+" ⭕</div></div><div class='sg nosel' id='bd' style='grid-template-columns:repeat(3,1fr)'></div>";
+   b.forEach(function(v,i){var c=document.createElement("div");c.className="cell";c.style.fontSize="34px";c.textContent=v==="X"?"❌":v==="O"?"⭕":"";
+    c.onpointerdown=function(){if(over||b[i])return;b[i]=t;tap();t=t==="X"?"O":"X";fin();if(!over&&ai&&t==="O")setTimeout(aimove,300)};$("#bd").appendChild(c)});
+   if(w){g.appendChild(btn("Ещё раз","",function(){play(ai)}));g.appendChild(btn("📨 Позвать друга","sec",shareApp));g.appendChild(btn("Назад","sec",function(){go("tictac")}))}}
+  function fin(){var w=win(b);if(w&&w!=="d"){sc[w]++;if(w==="X"||!ai){good()}else bad();addXP(5,"tictac")}draw()}
+  function aimove(){var best=-2,mv=[];for(var i=0;i<9;i++)if(!b[i]){b[i]="O";var v=mm(b,"X");b[i]="";if(v>best){best=v;mv=[i]}else if(v===best)mv.push(i)}b[mv[rnd(mv.length)]]="O";t="X";fin()}
+  draw()}
+};
+
+/* --- Дуэль реакции (экран пополам) --- */
+R.duel=function(el){
+ gameHead(el,"⚡ Дуэль реакции","Двое игроков на одном телефоне: верхний переворачивает телефон. Ждите зелёный сигнал и жмите первым! Ранний тап — штраф. До 5 очков.");
+ var tm=0;cleanup=function(){clearTimeout(tm)};
+ function start(){var s=[0,0],state=0,g=$("#gm");
+  g.innerHTML="<div id='dz' style='display:flex;flex-direction:column;gap:8px;height:360px'><div id='z0' class='card' style='flex:1;display:flex;align-items:center;justify-content:center;transform:rotate(180deg);font-size:22px;font-weight:800;margin:0'></div><div id='z1' class='card' style='flex:1;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:800;margin:0'></div></div>";
+  var z=[$("#z0"),$("#z1")];
+  function paint(c,t0,t1){z[0].style.background=c;z[1].style.background=c;z[0].textContent=t0;z[1].textContent=t1}
+  function round(){state=1;paint("","Счёт "+s[1]+" : "+s[0]+"\nЖдите…","Счёт "+s[0]+" : "+s[1]+"\nЖдите…");
+   tm=setTimeout(function(){state=2;paint("#2ecc71","ЖМИ!","ЖМИ!");good()},1500+rnd(3500))}
+  function hit(i){
+   if(state===1){clearTimeout(tm);s[1-i]++;bad();state=3;paint("#d63a4d","Фальстарт!","Фальстарт!");z[i].textContent="Фальстарт! −1 для вас";after()}
+   else if(state===2){s[i]++;state=3;good();paint("","","");z[i].textContent="🏆 +1";z[1-i].textContent="Медленнее";after()}}
+  function after(){tm=setTimeout(function(){if(s[0]>=5||s[1]>=5){var w=s[0]>=5?0:1;z[w].textContent="🏆 Победа "+s[0]+":"+s[1];z[1-w].textContent="Поражение";addXP(8,"duel");
+    $("#gm").appendChild(btn("Ещё матч","",start));$("#gm").appendChild(btn("📨 Позвать друга","sec",shareApp))}else round()},1400)}
+  z.forEach(function(e,i){e.onpointerdown=function(){hit(i)}});round()}
+ start();
+};
+
+/* --- Обновляем тренинг и главную --- */
+var oldTrain3=R.train;
+R.train=function(el){oldTrain3(el);
+ var h=document.createElement("h2");h.textContent="🎮 Игры на двоих";el.appendChild(h);
+ [["🃏","Покер","Техасский холдем против компьютера","poker"],["❎","Крестики-нолики","Вдвоём или против компьютера","tictac"],["⚡","Дуэль реакции","Двое на одном экране, кто быстрее","duel"]].forEach(function(x){
+  var c=document.createElement("div");c.className="card item";c.innerHTML="<div class='n' style='font-size:22px'>"+x[0]+"</div><div><b>"+x[1]+"</b><div class='mut'>"+x[2]+"</div></div>";c.onclick=function(){tap();go(x[3])};el.appendChild(c)});
+ el.appendChild(btn("📨 Позвать друга в приложение","sec",shareApp))};
+var oldHome3=R.home;
+R.home=function(el){oldHome3(el);var c=document.createElement("div");c.className="card item";c.innerHTML="<div class='n' style='font-size:22px'>🃏</div><div><b>Игры на двоих</b><div class='mut'>Покер, крестики-нолики, дуэль</div></div>";
+ c.onclick=function(){tap();go("train")};el.insertBefore(c,el.children[2])};
+BADGES.push(["🃏","Победа в покере",function(){return(S.ex.pokerWins||0)>=1}]);
 
 /* ---------- init ---------- */
 function init(){
