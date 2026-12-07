@@ -59,6 +59,7 @@ svg text{fill:var(--mut);font-size:10px}
 <nav class="tabs" id="tabs"></nav></div>
 <script src="data.js"></script>
 <script src="courses.js"></script>
+<script src="words.js"></script>
 <script>
 (function(){
 "use strict";
@@ -109,7 +110,7 @@ function applyTheme(){var t=S.set.theme,dark;
 
 /* ---------- nav ---------- */
 var TABS=[["home","🏠","Главная"],["lessons","📚","Курсы"],["train","⚡","Тренинг"],["stats","📊","Успехи"],["settings","⚙️","Ещё"]];
-var PARENT={lesson:"course",course:"lessons",xlesson:"course",schulte:"train",pacer:"train",test:"train",vision:"train",memory:"train",redblack:"train",stroop:"train",reader:"train"};
+var PARENT={lesson:"course",course:"lessons",xlesson:"course",schulte:"train",pacer:"train",test:"train",vision:"train",memory:"train",redblack:"train",stroop:"train",reader:"train",words:"train",wnew:"words",wcheck:"words",wlist:"words",anagram:"train",mathgame:"train"};
 var cur="home",cleanup=null,ready=false;
 function go(name,arg){if(typeof cleanup==="function"){try{cleanup()}catch(e){}}cleanup=null;cur=name;
  var v=$("#view");v.innerHTML="";v.scrollTop=0;var el=document.createElement("div");el.className="screen";v.appendChild(el);
@@ -569,6 +570,134 @@ var st=document.createElement("style");
 st.textContent=".toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--acc);color:var(--acct);padding:10px 18px;border-radius:20px;font-weight:700;z-index:99;animation:in .25s both}"+
  ".card{backdrop-filter:none!important}.cell,.opt,.chip,.btn{touch-action:manipulation}.cell{transition:none!important}.rsvp .o{color:var(--bad)}";
 document.head.appendChild(st);
+
+/* ===== EXT2: слова, математика, анаграммы ===== */
+var WORDS=window.SR_WORDS||[];
+function WS(){return S.ex.w||(S.ex.w={k:[],v:{}})}
+function wscore(i){return WS().v[i]||0}
+function wpick(){var k=WS().k,pool=[],wt=[],tot=0,i;
+ for(i=0;i<WORDS.length;i++)if(k.indexOf(i)<0)pool.push(i);
+ if(!pool.length)for(i=0;i<WORDS.length;i++)pool.push(i);
+ pool.forEach(function(x){var w=Math.pow(1.35,Math.max(-6,Math.min(8,wscore(x))));wt.push(w);tot+=w});
+ var r=Math.random()*tot;for(i=0;i<pool.length;i++){r-=wt[i];if(r<=0)return pool[i]}return pool[0]}
+function wnorm(t){return String(t).toLowerCase().replace(/ё/g,"е").replace(/[^а-яa-z0-9 ]/g,"").trim()}
+
+R.words=function(el){
+ var n=WS().k.length;
+ el.innerHTML="<h1>💡 Новые слова</h1><div class='mut'>Узнавайте необычные слова, оценивайте их и проверяйте себя. Чем ниже рейтинг слова, тем реже оно выпадает. Рейтинг здесь хранится на вашем устройстве; общий — в чате с ботом.</div><div style='margin-top:12px'></div>";
+ el.appendChild(btn("🎲 Новое слово","",function(){go("wnew")}));
+ el.appendChild(btn("🧠 Проверить себя ("+n+" запомнено)","sec",function(){go("wcheck")}));
+ el.appendChild(btn("📖 Список слов","sec",function(){go("wlist")}));
+};
+
+R.wnew=function(el,id){
+ if(id==null)id=wpick();
+ function draw(){
+  var w=WORDS[id],sc=wscore(id),mine=WS().v[id]||0,known=WS().k.indexOf(id)>=0;
+  el.innerHTML="<h1>💡 Слово</h1><div class='card' style='text-align:center'><div style='font-size:30px;font-weight:800;margin:8px 0'>"+esc(w[0])+"</div><p>"+esc(w[1])+"</p><div class='mut'>Рейтинг: <b>"+(sc>0?"+":"")+sc+"</b></div></div><div id='bx'></div>";
+  var b=$("#bx"),row=document.createElement("div");row.className="row";
+  function vote(v){return function(){var cur=WS().v[id]||0;if(cur===v)delete WS().v[id];else WS().v[id]=v;save();draw()}}
+  var l=btn((mine>0?"✅ ":"")+"👍","sec",vote(1)),d=btn((mine<0?"✅ ":"")+"👎","sec",vote(-1));row.appendChild(l);row.appendChild(d);b.appendChild(row);
+  b.appendChild(btn(known?"✔ Уже в запомненных":"✔ Запомнил","",function(){if(WS().k.indexOf(id)<0){WS().k.push(id);addXP(3,"words");good()}draw()}));
+  b.appendChild(btn("🎲 Другое слово","sec",function(){id=wpick();draw()}));
+  b.appendChild(btn("← К словам","sec",function(){go("words")}));
+ }
+ draw();
+};
+
+R.wlist=function(el){
+ el.innerHTML="<h1>📖 Все слова</h1><div class='mut'>Справа — рейтинг. Нажмите на слово, чтобы открыть.</div>";
+ var order=WORDS.map(function(_,i){return i}).sort(function(a,b){return wscore(b)-wscore(a)||(WORDS[a][0]<WORDS[b][0]?-1:1)});
+ order.forEach(function(i){var c=document.createElement("div");c.className="card item";var s=wscore(i);
+  c.innerHTML="<div style='flex:1'><b>"+esc(WORDS[i][0])+"</b>"+(WS().k.indexOf(i)>=0?" ✔":"")+"</div><b>"+(s>0?"+":"")+s+"</b>";
+  c.onclick=function(){tap();go("wnew",i)};el.appendChild(c)});
+};
+
+R.wcheck=function(el){
+ var k=WS().k;
+ el.innerHTML="<h1>🧠 Проверка слов</h1>";
+ if(!k.length){el.innerHTML+="<div class='card'>Пока нет запомненных слов. Откройте слово и нажмите «Запомнил».</div>";el.appendChild(btn("🎲 Новое слово","",function(){go("wnew")}));return}
+ var id=k[rnd(k.length)],w=WORDS[id],mode=Math.random()<.5?0:1,done=false;
+ el.innerHTML+="<div class='card'>"+(mode===0?"<div class='mut'>Что за слово?</div><p>"+esc(w[1])+"</p>":"<div class='mut'>Опишите слово своими словами:</div><div style='font-size:26px;font-weight:800'>"+esc(w[0])+"</div>")+
+  "</div><textarea id='ans' rows='"+(mode?3:1)+"' placeholder='"+(mode?"Ваше описание…":"Напишите слово…")+"' style='width:100%;background:transparent;color:var(--txt);border:1px solid var(--bd);border-radius:12px;padding:10px;font:inherit'></textarea><div id='rs' style='margin-top:10px'></div>";
+ function finish(okk,msg){if(done)return;done=true;okk?good():bad();if(okk)addXP(5,"words");
+  var r=$("#rs");r.innerHTML="<div class='card'><b>"+(okk?"✅ ":"")+msg+"</b><p>"+esc(w[0])+" — "+esc(w[1])+"</p></div>";
+  r.appendChild(btn("Ещё слово","",function(){go("wcheck")}));r.appendChild(btn("← К словам","sec",function(){go("words")}))}
+ var rs=$("#rs");
+ rs.appendChild(btn("Проверить","",function(){var t=wnorm($("#ans").value);if(!t)return;
+  if(mode===0){var a=wnorm(w[0]);finish(t===a||(t.length>=5&&t.slice(0,6)===a.slice(0,6)),t===a?"Верно!":"Не совсем")}
+  else{var st={"это":1,"что":1,"как":1,"для":1,"или":1,"при":1,"его":1,"она":1,"они":1,"так":1,"быть":1,"когда":1},keys={},hit=0;
+   wnorm(w[1]).split(" ").forEach(function(x){if(x.length>3&&!st[x])keys[x.slice(0,5)]=1});
+   t.split(" ").forEach(function(x){if(x.length>3&&keys[x.slice(0,5)])hit++});
+   finish(hit>=1&&t.split(" ").length>=2,hit>=1?"Похоже на правду!":"Не очень совпало")}}));
+ rs.appendChild(btn("🤷 Не помню","sec",function(){finish(false,"Ответ")}));
+};
+
+/* --- Устный счёт --- */
+R.mathgame=function(el){
+ gameHead(el,"➕ Устный счёт","60 секунд: решайте примеры как можно быстрее. Тренирует скорость мышления.");
+ var iv=0;cleanup=function(){clearInterval(iv)};
+ function start(){var score=0,miss=0,left=60,ans,g=$("#gm"),lock=false;
+  g.innerHTML="<div class='row'><div class='stat'><b id='sc'>0</b><span>очки</span></div><div class='stat'><b id='lf'>60</b><span>секунд</span></div></div><div class='rsvp big' id='q'>…</div><div id='op'></div>";
+  function nw(){lock=false;var a,b,t,lvl=Math.min(3,Math.floor(score/6)),o=rnd(3),q;
+   if(o===0){a=10+rnd(30+lvl*40);b=5+rnd(30+lvl*40);ans=a+b;q=a+" + "+b}
+   else if(o===1){a=20+rnd(60+lvl*40);b=3+rnd(a-5);ans=a-b;q=a+" − "+b}
+   else{a=2+rnd(8+lvl*3);b=2+rnd(8+lvl*3);ans=a*b;q=a+" × "+b}
+   $("#q").textContent=q;var opts=[ans],tr=0;while(opts.length<4&&tr++<50){var v=ans+(rnd(2)?1:-1)*(1+rnd(10));if(v>=0&&opts.indexOf(v)<0)opts.push(v)}
+   shuf(opts);var box=$("#op");box.innerHTML="";
+   opts.forEach(function(x){var c=document.createElement("button");c.className="opt";c.textContent=x;c.style.cssText="text-align:center;font-size:22px";
+    c.onpointerdown=function(){if(lock)return;lock=true;if(x===ans){score++;good()}else{miss++;bad()}$("#sc").textContent=score;nw()};box.appendChild(c)})}
+  nw();
+  iv=setInterval(function(){left--;$("#lf").textContent=left;if(left<=0){clearInterval(iv);var rec=setBest("mathgame",score);addXP(4+score,"mathgame");
+   resultCard(rec?"🏆 Новый рекорд!":"Время вышло",["Верно: <b>"+score+"</b>, ошибок: "+miss,"Рекорд: "+S.ex.best.mathgame],start)}},1000)}
+ start();
+};
+
+/* --- Анаграммы из слов --- */
+R.anagram=function(el){
+ gameHead(el,"🔠 Анаграммы","Соберите слово из перемешанных букв. 10 слов, чем быстрее — тем лучше.");
+ var iv=0;cleanup=function(){clearInterval(iv)};
+ var pool=WORDS.map(function(w){return w[0].toLowerCase()}).filter(function(w){return w.length>=5&&w.length<=11&&/^[а-яё]+$/.test(w)});
+ function start(){var words=shuf(pool.slice()).slice(0,10),i=0,okc=0,t0=performance.now(),g=$("#gm");
+  function next(){
+   if(i>=words.length){var t=Math.round((performance.now()-t0)/1000),sc=Math.max(0,okc*10-Math.max(0,t-60)),rec=setBest("anagram",sc);addXP(5+okc*2,"anagram");
+    return resultCard(rec?"🏆 Новый рекорд!":"Готово!",["Собрано: <b>"+okc+" из 10</b>","Время: "+t+" с","Очки: "+sc,"Рекорд: "+S.ex.best.anagram],start)}
+   var w=words[i],letters=w.split(""),mix;do{mix=shuf(letters.slice())}while(mix.join("")===w);var inp=[],used=[];
+   g.innerHTML="<div class='mut'>Слово "+(i+1)+"/10</div><div class='big' id='ans' style='letter-spacing:4px;min-height:54px'></div><div class='sg nosel' id='tl' style='grid-template-columns:repeat(4,1fr)'></div><div id='ab'></div>";
+   function ref(){$("#ans").textContent=inp.map(function(x){return mix[x]}).join("")||"…"}ref();
+   mix.forEach(function(ch,idx){var c=document.createElement("div");c.className="cell";c.textContent=ch.toUpperCase();c.style.aspectRatio="auto";c.style.height="52px";
+    c.onpointerdown=function(){if(used[idx])return;used[idx]=1;c.style.opacity=".25";inp.push(idx);tap();ref();
+     if(inp.length===w.length){var got=inp.map(function(x){return mix[x]}).join("");if(got===w){okc++;good()}else bad();i++;setTimeout(next,got===w?350:700)}};$("#tl").appendChild(c)});
+   $("#ab").appendChild(btn("⌫ Сбросить","sec",function(){inp=[];used=[];Array.prototype.forEach.call($("#tl").children,function(c){c.style.opacity="1"});ref()}));
+   $("#ab").appendChild(btn("Пропустить","sec",function(){bad();i++;next()}))}
+  next()}
+ start();
+};
+
+/* --- Тренинг: добавляем группу --- */
+var oldTrain=R.train;
+R.train=function(el){
+ oldTrain(el);
+ var h=document.createElement("h2");h.textContent="Слова и счёт";el.appendChild(h);
+ [["💡","Новые слова","Редкие слова, рейтинг и проверка памяти","words"],["🔠","Анаграммы","Соберите слово из букв","anagram"],["➕","Устный счёт","60 секунд примеров на скорость","mathgame"]].forEach(function(x){
+  var c=document.createElement("div");c.className="card item";c.innerHTML="<div class='n' style='font-size:22px'>"+x[0]+"</div><div><b>"+x[1]+"</b><div class='mut'>"+x[2]+"</div></div>";
+  c.onclick=function(){tap();go(x[3])};el.appendChild(c)});
+};
+
+/* --- Главная: быстрый вход в слова --- */
+var oldHome2=R.home;
+R.home=function(el){
+ oldHome2(el);
+ var c=document.createElement("div");c.className="card item";c.innerHTML="<div class='n' style='font-size:22px'>💡</div><div><b>Новое слово дня</b><div class='mut'>Расширяйте словарный запас</div></div>";
+ c.onclick=function(){tap();go("words")};el.insertBefore(c,el.children[2]);
+};
+
+BADGES.push(["💡","Запомнено 10 слов",function(){return WS().k.length>=10}],
+ ["➕","Счёт 25+ очков",function(){return (S.ex.best.mathgame||0)>=25}],
+ ["🔠","Анаграммы 80+ очков",function(){return (S.ex.best.anagram||0)>=80}]);
+var oldStats2=R.stats;
+R.stats=function(el){oldStats2(el);var b=S.ex.best,c=document.createElement("div");c.className="card";
+ c.innerHTML="<b>Слова и счёт</b>"+[["💡 Запомнено слов",WS().k.length],["➕ Счёт",b.mathgame?b.mathgame+" очков":"—"],["🔠 Анаграммы",b.anagram?b.anagram+" очков":"—"]].map(function(x){return "<div class='tog'><span>"+x[0]+"</span><b>"+x[1]+"</b></div>"}).join("");el.appendChild(c)};
 
 /* ---------- init ---------- */
 function init(){
