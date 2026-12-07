@@ -872,7 +872,7 @@ var RESP="<div class='mut' style='margin-top:12px;font-size:12px'>Только �
 R.online=function(el){var g=head2(el,"🌐 Онлайн","Играй с людьми, зарабатывай очки обучением и проверяй удачу в казино — только на очки.");
  function draw(){g.innerHTML="";bar(g);
   var box1=box(g);
-  [["⚔️","Игры 1 на 1","Крестики, дуэль, Шульте, покер","lobby"],["🎰","Казино","Слоты, рулетка, блэкджек, кости, мины","casino"],["🔮","Прогнозы","Ставь очки на события мира (Polymarket)","pm"],["🏆","Рейтинг","Лучшие игроки","top"]].forEach(function(x){
+  [["👥","Игры на двоих","Лобби: покер, шахматы, дурак, морской бой и др.","lobby"],["🎰","Казино","Слоты, рулетка, блэкджек, кости, мины","casino"],["🔮","Прогнозы","Ставь очки на события мира (Polymarket)","pm"],["🏆","Рейтинг","Лучшие игроки","top"]].forEach(function(x){
    var c=document.createElement("div");c.className="card item";c.innerHTML="<div class='n' style='font-size:22px'>"+x[0]+"</div><div><b>"+x[1]+"</b><div class='mut'>"+x[2]+"</div></div>";c.onclick=function(){tap();go(x[3])};box1.appendChild(c)});
   if(OL.me&&OL.me.daily)box1.appendChild(btn("🎁 Забрать ежедневный бонус","",function(){api("daily",{},function(j){if(j.ok){toast("+"+j.got);draw()}else err(box1,j)})}));
   box1.insertAdjacentHTML("beforeend",RESP)}
@@ -886,19 +886,21 @@ R.top=function(el){var g=head2(el,"🏆 Рейтинг","Лучшие игрок
    l.insertAdjacentHTML("beforeend","<div class='mut'>Ваше место: "+j.rank+" из "+j.total+"</div>")})}
  load()};
 
-/* --- Лобби PvP --- */
-R.lobby=function(el){var g=head2(el,"⚔️ Игры 1 на 1","Выбери игру и ставку — победитель забирает банк. Ставка 0 — игра на рейтинг.");
- var game="ttt",stake=0;
- function draw(){g.innerHTML="";bar(g);var c=box(g);
-  c.innerHTML="<div class='mut'>Игра</div>";[["ttt","❎ Крестики"],["duel","⚡ Дуэль"],["schulte","🔢 Шульте"],["poker","🃏 Покер"]].forEach(function(x){var b=btn(x[1],x[0]===game?"":"sec",function(){game=x[0];draw()});b.style.margin="3px";c.appendChild(b)});
-  c.insertAdjacentHTML("beforeend","<div class='mut' style='margin-top:8px'>Ставка (очки)</div>");
-  [0,50,100,250,500].forEach(function(s){var b=btn(String(s),s===stake?"":"sec",function(){stake=s;draw()});b.style.margin="3px";c.appendChild(b)});
-  c.appendChild(btn("🔍 Найти соперника","",find));c.insertAdjacentHTML("beforeend",RESP)}
- function find(){api("pvp/join",{game:game,stake:stake},function(j){if(!j.ok)return err(g,j);if(j.rid)return go("pvp",j.rid);
-  g.innerHTML="";bar(g);var w=box(g);w.innerHTML="<div class='card'>⏳ Ищем соперника… (до 90 сек)<br><span class='mut'>Отправьте друга сюда — так быстрее.</span></div>";
-  w.appendChild(btn("📨 Позвать друга","sec",shareApp));w.appendChild(btn("Отмена","sec",function(){api("pvp/cancel",{},function(){draw()})}));
-  poll(el,function(){api("pvp/poll",null,function(p){if(p.rid)go("pvp",p.rid);else if(p.expired||p.idle){toast("Соперник не найден");draw()}})},1000)})}
- api("me",null,function(j){if(!j.ok)return err(g,j);draw()})};
+var GAMEN={ttt:["❎","Крестики-нолики"],duel:["⚡","Дуэль реакции"],schulte:["🔢","Шульте"],poker:["🃏","Покер"],chess:["♟️","Шахматы"],durak:["🎴","Дурак"],bship:["🚢","Морской бой"]};
+/* --- Лобби PvP: список открытых столов --- */
+R.lobby=function(el){var g=head2(el,"👥 Игры на двоих","Выбери стол из списка или создай свой. Победитель забирает банк (очки). Ставка 0 — игра на рейтинг.");
+ var game="ttt",stake=0;var top=box(g),form=box(g),list=box(g);
+ function drawForm(){form.innerHTML="<div class='card'><b>➕ Создать лобби</b></div>";var c=form.firstChild;
+  var gl=document.createElement("div");Object.keys(GAMEN).forEach(function(k){var b=btn(GAMEN[k][0]+" "+GAMEN[k][1],k===game?"":"sec",function(){game=k;drawForm()});b.style.margin="3px";gl.appendChild(b)});c.appendChild(gl);
+  c.insertAdjacentHTML("beforeend","<div class='mut' style='margin-top:6px'>Ставка (очки)</div>");[0,50,100,250,500].forEach(function(s){var b=btn(String(s),s===stake?"":"sec",function(){stake=s;drawForm()});b.style.margin="3px";c.appendChild(b)});
+  c.appendChild(btn("Создать стол","",function(){api("pvp/join",{game:game,stake:stake},function(j){if(!j.ok)return toast(j.err||"Ошибка");if(j.rid)return go("pvp",j.rid);refresh()})}));c.insertAdjacentHTML("beforeend",RESP)}
+ function refresh(){api("pvp/lobbies",null,function(j){if(!j.ok){list.innerHTML="";return err(list,j)}top.innerHTML="";bar(top);list.innerHTML="<h2>Открытые лобби</h2>";
+  if(!j.lobbies.length)list.insertAdjacentHTML("beforeend","<div class='mut'>Пока никого. Создай стол — и позови друга!</div>");
+  j.lobbies.forEach(function(l){var c=document.createElement("div");c.className="card";c.style.cssText="display:flex;align-items:center;gap:10px;justify-content:space-between";var gi=GAMEN[l.game]||["🎮",l.game];
+   c.innerHTML="<div><b>"+gi[0]+" "+gi[1]+"</b><div class='mut'>"+esc(l.n)+" · ⭐"+l.r+" · ставка <b>"+l.stake+"</b></div></div>";
+   c.appendChild(l.mine?btn("Отменить","sec",function(){api("pvp/cancel",{},refresh)}):btn("Играть","",function(){api("pvp/join",{id:l.id},function(x){if(!x.ok)return toast(x.err||"Ошибка");if(x.rid)go("pvp",x.rid)})}));list.appendChild(c)});
+  list.appendChild(btn("📨 Позвать друга","sec",shareApp))})}
+ drawForm();refresh();poll(el,refresh,3000);poll(el,function(){api("pvp/poll",null,function(p){if(p.rid)go("pvp",p.rid)})},1500)};
 
 /* --- Комната PvP --- */
 R.pvp=function(el,rid){var g=head2(el,"⚔️ Матч","");var busy=false,sch=null;
@@ -920,15 +922,50 @@ R.pvp=function(el,rid){var g=head2(el,"⚔️ Матч","");var busy=false,sch=n
    else{if(!sch)sch={n:1,t0:Date.now()};var gr=document.createElement("div");gr.style.cssText="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;max-width:320px;margin:auto";
     var info=document.createElement("div");info.className="card";info.textContent="Найдите "+sch.n;b.appendChild(info);
     v.nums.forEach(function(n){var d=document.createElement("button");d.className="btn sec";d.style.cssText="height:64px;font-size:22px";d.textContent=n;d.onclick=function(){if(n===sch.n){d.style.visibility="hidden";sch.n++;info.textContent="Найдите "+sch.n;if(sch.n>16){var t=Math.max(3.01,(Date.now()-sch.t0)/1000);mv({t:Math.round(t*100)/100})}}else bad&&bad()};gr.appendChild(d)});b.appendChild(gr)}}
-  else if(v.game==="poker"){var p=v.pk;var h="<div class='mut'>Соперник · фишки "+p.chips[1]+(p.bet[1]?" · ставка "+p.bet[1]:"")+"</div>";var oc=document.createElement("div");
-   b.insertAdjacentHTML("beforeend",h);(p.opp||[null,null]).forEach(function(c){oc.appendChild(cardEl(c,!c))});b.appendChild(oc);
-   b.insertAdjacentHTML("beforeend","<div class='card' style='text-align:center'>Банк: <b>"+p.pot+"</b>"+(p.msg?"<br>"+esc(p.msg):"")+"</div>");var bc=document.createElement("div");bc.style.textAlign="center";p.board.forEach(function(c){bc.appendChild(cardEl(c))});b.appendChild(bc);
-   b.insertAdjacentHTML("beforeend","<div class='mut'>Вы · фишки "+p.chips[0]+(p.bet[0]?" · ставка "+p.bet[0]:"")+(p.hn?" · "+p.hn:"")+" · раздача "+p.hands+(p.dealer?" · дилер":"")+"</div>");var yc=document.createElement("div");p.you.forEach(function(c){yc.appendChild(cardEl(c))});b.appendChild(yc);
-   if(v.st!=="done"){var ac=box(b);if(p.fin){ac.appendChild(btn("Следующая раздача","",function(){mv({a:"next"})}))}else if(p.turn){
+  else if(v.game==="poker"){var p=v.pk;
+   var tb=document.createElement("div");tb.style.cssText="background:radial-gradient(ellipse at center,#22994f,#0c5230);border:7px solid #5a3a1a;border-radius:70px;padding:14px 6px 12px;margin:10px 0;box-shadow:inset 0 0 36px rgba(0,0,0,.55),0 6px 18px rgba(0,0,0,.35);text-align:center;color:#fff";
+   function seat(nm,ch,bt,cards,hide,tag){var s=document.createElement("div");s.innerHTML="<div style='font-weight:800'>"+nm+(tag?" <span style='background:#ffd34d;color:#222;border-radius:10px;padding:0 6px;font-size:11px'>D</span>":"")+"</div><div style='font-size:12px;opacity:.9'>💰 "+ch+(bt?" · ставка "+bt:"")+"</div>";
+    var cw=document.createElement("div");cw.style.cssText="height:86px;margin-top:4px";cards.forEach(function(c,i){var e=cardEl(c,hide||!c);e.style.cssText+=";transform:rotate("+(i?7:-7)+"deg) translateY("+(i?3:0)+"px);margin:0 -6px";cw.appendChild(e)});s.appendChild(cw);return s}
+   tb.appendChild(seat(opp(v),p.chips[1],p.bet[1],p.opp||[null,null],!p.opp,!p.dealer));
+   var mid=document.createElement("div");mid.style.cssText="margin:8px 0;min-height:96px";var bd=document.createElement("div");for(var i=0;i<5;i++){var c=p.board[i],e=cardEl(c,false);if(!c){e.style.cssText+=";background:rgba(255,255,255,.1);box-shadow:none;border:2px dashed rgba(255,255,255,.35);color:transparent";e.innerHTML="&nbsp;"}bd.appendChild(e)}
+   mid.appendChild(bd);mid.insertAdjacentHTML("beforeend","<div style='display:inline-block;background:rgba(0,0,0,.4);border-radius:14px;padding:3px 12px;margin-top:4px'>🪙 Банк <b>"+p.pot+"</b></div>"+(p.msg?"<div style='font-size:13px;margin-top:4px'>"+esc(p.msg)+"</div>":""));tb.appendChild(mid);
+   tb.appendChild(seat(esc(v.names[v.me])+" (вы)"+(p.hn?" · "+p.hn:""),p.chips[0],p.bet[0],p.you,false,p.dealer));b.appendChild(tb);
+   if(v.st!=="done"){var ac=box(b);ac.style.textAlign="center";if(p.fin){ac.appendChild(btn("▶ Следующая раздача","",function(){mv({a:"next"})}))}else if(p.turn){
     ac.appendChild(btn("Фолд","sec",function(){mv({a:"fold"})}));ac.appendChild(btn(p.tc>0?"Колл "+p.tc:"Чек","",function(){mv({a:p.tc>0?"call":"check"})}));
     if(p.raises<3){[1,2,4].forEach(function(m){ac.appendChild(btn((p.tc>0?"Рейз +":"Бет ")+p.bb*m,"sec",function(){mv({a:p.tc>0?"raise":"bet",n:p.bb*m})}))})}}
     else ac.insertAdjacentHTML("beforeend","<div class='mut'>Ход соперника…</div>")}}
-  if(v.st==="done")finish(v);else b.appendChild(btn("🏳️ Сдаться","sec",function(){api("pvp/leave",{rid:rid},function(){go("lobby")})}))}
+  else if(v.game==="chess"){var c=v.g2,PC={k:"♚",q:"♛",r:"♜",b:"♝",n:"♞",p:"♟"},rows=c.fen.split(" ")[0].split("/"),bd={};
+   rows.forEach(function(r,ri){var f=0;r.split("").forEach(function(ch){if(/\d/.test(ch))f+=+ch;else{bd["abcdefgh"[f]+(8-ri)]=ch;f++}})});
+   b.insertAdjacentHTML("beforeend","<div class='card'>"+(v.st==="done"?(c.msg||"Игра окончена"):c.turn===v.me?"Ваш ход ("+(v.me?"чёрные":"белые")+")"+(c.check?" — шах!":""):"Ход соперника…")+"</div>");
+   var gr=document.createElement("div");gr.style.cssText="display:grid;grid-template-columns:repeat(8,1fr);max-width:360px;margin:auto;border:3px solid #5a3a1a;border-radius:6px;overflow:hidden";var sel=(window.__chSel&&window.__chSel.rid===rid)?window.__chSel.sq:null;
+   for(var ri=0;ri<8;ri++)for(var fi=0;fi<8;fi++){var rk=v.me?ri+1:8-ri,fl=v.me?7-fi:fi,sq="abcdefgh"[fl]+rk,pc=bd[sq],dark=(fl+rk)%2===0;var d=document.createElement("div");
+    var tg=sel&&c.legal[sel]&&c.legal[sel].indexOf(sq)>=0,lm=c.last&&(c.last.slice(0,2)===sq||c.last.slice(2,4)===sq);
+    d.style.cssText="aspect-ratio:1;display:flex;align-items:center;justify-content:center;font-size:min(9vw,36px);cursor:pointer;position:relative;background:"+(sq===sel?"#f7e463":lm?(dark?"#b9ca43":"#f5f682"):dark?"#769656":"#eeeed2");
+    if(pc){var w=pc===pc.toUpperCase();d.innerHTML="<span style='color:"+(w?"#fff":"#111")+";text-shadow:"+(w?"0 0 2px #000,0 0 2px #000,0 0 1px #000":"0 0 1px #fff")+"'>"+PC[pc.toLowerCase()]+"</span>"}
+    if(tg)d.insertAdjacentHTML("beforeend","<i style='position:absolute;width:30%;height:30%;border-radius:50%;background:rgba(40,40,40,.35)'></i>");
+    (function(sq,pc){d.onclick=function(){if(c.turn!==v.me||v.st==="done")return;if(sel&&c.legal[sel]&&c.legal[sel].indexOf(sq)>=0){window.__chSel=null;mv({f:sel,t:sq})}else if(c.legal[sq]){window.__chSel={rid:rid,sq:sq};lastKey="";draw(v)}else{window.__chSel=null;lastKey="";draw(v)}}})(sq,pc);gr.appendChild(d)}
+   b.appendChild(gr)}
+  else if(v.game==="durak"){var c=v.g2,SUN=["♠","♥","♦","♣"],NM=["6","7","8","9","10","J","Q","K","A"],meAtt=c.att===v.me;
+   function dc(x,small){var e=document.createElement("div");var red=(x/9|0)===1||(x/9|0)===2;e.style.cssText="display:inline-block;width:"+(small?44:52)+"px;height:"+(small?62:74)+"px;border-radius:8px;margin:3px;text-align:center;font-weight:800;font-size:"+(small?16:19)+"px;padding-top:8px;box-sizing:border-box;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.3);color:"+(red?"#d63a4d":"#202233")+";"+((x/9|0)===c.ts?"outline:2px solid #ffd34d;":"");e.innerHTML=NM[x%9]+"<br>"+SUN[x/9|0];return e}
+   function bt(a,x){return(a/9|0)===(x/9|0)?x%9>a%9:(x/9|0)===c.ts}
+   var tb=document.createElement("div");tb.style.cssText="background:radial-gradient(ellipse at center,#22994f,#0c5230);border:6px solid #5a3a1a;border-radius:30px;padding:10px;color:#fff;text-align:center";
+   var oc=document.createElement("div");oc.innerHTML="<div style='font-size:12px'>"+opp(v)+" · карт: "+c.opp+"</div>";for(var i=0;i<Math.min(c.opp,12);i++){var e=cardEl(null,true);e.style.cssText+=";width:30px;height:44px;margin:0 -8px;padding-top:10px;font-size:14px";oc.appendChild(e)}tb.appendChild(oc);
+   var mid=document.createElement("div");mid.style.cssText="min-height:100px;margin:8px 0;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px";
+   var dk=document.createElement("div");dk.style.cssText="font-size:12px;margin-right:8px";dk.innerHTML="🂠 колода: "+c.deck+"<br>козырь "+SUN[c.ts]+(c.trump!==null?"<br>("+NM[c.trump%9]+SUN[c.trump/9|0]+")":"");mid.appendChild(dk);
+   c.table.forEach(function(t){var w=document.createElement("div");w.style.cssText="position:relative;width:62px;height:86px";var a=dc(t[0],true);a.style.cssText+=";position:absolute;left:0;top:0";w.appendChild(a);if(t[1]!==null){var x=dc(t[1],true);x.style.cssText+=";position:absolute;left:14px;top:10px";w.appendChild(x)}mid.appendChild(w)});tb.appendChild(mid);
+   var st=document.createElement("div");st.style.cssText="font-size:13px;margin-bottom:4px";st.textContent=v.st==="done"?"Игра окончена":c.turn===v.me?(meAtt?"Ваш ход: атакуйте / подкидывайте":"Бейте карту или берите"):"Ход соперника…";tb.appendChild(st);
+   var hd=document.createElement("div");c.hand.forEach(function(x){var e=dc(x);e.style.cursor="pointer";e.onclick=function(){if(c.turn!==v.me||v.st==="done")return;if(meAtt)mv({a:"play",c:x});else{var ix=-1;c.table.forEach(function(t,i){if(ix<0&&t[1]===null&&bt(t[0],x))ix=i});if(ix<0)return toast("Эта карта не бьёт");mv({a:"beat",c:x,i:ix})}};hd.appendChild(e)});tb.appendChild(hd);b.appendChild(tb);
+   var ac=box(b);ac.style.textAlign="center";if(v.st!=="done"&&c.turn===v.me){if(meAtt&&c.table.length&&c.table.every(function(t){return t[1]!==null}))ac.appendChild(btn("✅ Бито","",function(){mv({a:"done"})}));if(!meAtt)ac.appendChild(btn("✋ Беру","sec",function(){mv({a:"take"})}))}}
+  else if(v.game==="bship"){var c=v.g2;
+   function grid(cells,mine,click){var gr=document.createElement("div");gr.style.cssText="display:grid;grid-template-columns:repeat(10,1fr);gap:1px;max-width:300px;margin:6px auto;background:#2b5d8f;padding:2px;border-radius:8px";
+    for(var y=0;y<10;y++)for(var x=0;x<10;x++)(function(x,y){var s=cells[y][x],d=document.createElement("div");var bg=mine?(s===1?"#6b7a8f":s===3?"#e5484d":"#cfe8ff"):(s===0?"#cfe8ff":s===1?"#9bb8d8":"#e5484d");
+     d.style.cssText="aspect-ratio:1;background:"+bg+";display:flex;align-items:center;justify-content:center;font-size:12px;border-radius:2px";d.textContent=(s===2&&mine)?"•":(!mine&&s===1)?"•":(!mine&&s===2)?"🔥":(!mine&&s===3)?"✖":(mine&&s===3)?"✖":"";if(click)d.onclick=function(){click(x,y)};gr.appendChild(d)})(x,y);return gr}
+   if(!c.play){b.insertAdjacentHTML("beforeend","<div class='card'>Расстановка флота. "+(c.ready[v.me]?"Готово — ждём соперника…":"Нажмите «Перемешать» и «Готов».")+"</div>");b.appendChild(grid(c.mine,true));
+    if(!c.ready[v.me]){b.appendChild(btn("🔀 Перемешать","sec",function(){lastKey="";mv({a:"shuffle"})}));b.appendChild(btn("✅ Готов","",function(){mv({a:"ready"})}))}}
+   else{b.insertAdjacentHTML("beforeend","<div class='card'>"+(v.st==="done"?"Игра окончена":c.turn===v.me?"Ваш выстрел (попал — стреляете ещё)":"Стреляет соперник…")+(c.msg?" · "+esc(c.msg):"")+"</div><div class='mut'>Поле соперника — стреляйте:</div>");
+    b.appendChild(grid(c.enemy,false,function(x,y){if(c.turn===v.me&&v.st!=="done")mv({a:"shoot",x:x,y:y})}));b.insertAdjacentHTML("beforeend","<div class='mut'>Ваш флот:</div>");b.appendChild(grid(c.mine,true))}}
+  var rp=btn("🚩 Пожаловаться на игрока","sec",function(){if(confirm("Отправить жалобу админу на "+opp(v)+"? На одного игрока можно пожаловаться только один раз."))api("report",{rid:rid,why:""},function(j){toast(j.ok?"Жалоба отправлена":(j.err||"Ошибка"))})});rp.style.cssText+=";margin-top:14px;font-size:12px;opacity:.8";
+  if(v.st==="done")finish(v);else b.appendChild(btn("🏳️ Сдаться","sec",function(){api("pvp/leave",{rid:rid},function(){go("lobby")})}));b.appendChild(rp)}
  function tick(){api("pvp/state?rid="+rid,null,function(j){if(j.room)draw(j.room);else if(!j.ok)err(g,j)})}
  tick();poll(el,tick,500)};
 
@@ -939,10 +976,20 @@ R.casino=function(el){var g=head2(el,"🎰 Казино","Игры на очки
  c.insertAdjacentHTML("beforeend",RESP);api("me",null,function(){g.firstChild.querySelector("b").textContent="💰 "+pts()+" очков"})};
 function betPick(g,def,fn){var v=def,w=document.createElement("div");w.style.margin="8px 0";
  function d(){w.innerHTML="<span class='mut'>Ставка: </span>";[10,25,50,100,250,500].forEach(function(x){var b=btn(String(x),x===v?"":"sec",function(){v=x;fn(v);d()});b.style.margin="2px";w.appendChild(b)})}d();g.appendChild(w);fn(v);return w}
-R.slots=function(el){var g=head2(el,"🎰 Слоты","Три барабана. Три одинаковых — выигрыш, две 🍒 — возврат ставки.");var bet=10;
- g.innerHTML="";bar(g);var rb=box(g);rb.innerHTML="<div class='card' style='font-size:54px;text-align:center'>🎰 🎰 🎰</div>";var msg=box(g);
- betPick(g,10,function(v){bet=v});g.appendChild(btn("▶️ Крутить","",function(){api("slots",{bet:bet},function(j){if(!j.ok)return err(msg,j);var n=0,t=setInterval(function(){n++;rb.firstChild.textContent=["🍋","🍒","🔔","⭐","7️⃣","💎"].sort(function(){return Math.random()-.5}).slice(0,3).join(" ");
-   if(n>8){clearInterval(t);rb.firstChild.textContent=j.reels.join(" ");msg.innerHTML="<div class='card'>"+(j.win>0?"Выигрыш: <b>"+j.win+"</b> (×"+j.mult+")":"Не повезло")+" · баланс "+j.me.b+"</div>"}},70)})}));g.insertAdjacentHTML("beforeend",RESP)};
+R.slots=function(el){var g=head2(el,"🎰 Слоты","Три барабана. Три одинаковых — выигрыш, две 🍒 — возврат ставки.");var bet=10,H=88,SY=["🍋","🍒","🔔","⭐","7️⃣","💎"],last=[0,1,2].map(function(){return SY[Math.random()*6|0]}),spinning=false;
+ g.innerHTML="";bar(g);var m=box(g);m.style.cssText="margin-top:12px;padding:16px 10px;border-radius:22px;background:linear-gradient(160deg,#7c2bd9,#3b1a8f);box-shadow:0 8px 24px rgba(60,20,140,.5),inset 0 0 0 4px #ffd34d;text-align:center;transition:box-shadow .3s";
+ m.innerHTML="<div style='font-weight:900;letter-spacing:3px;color:#ffd34d;margin-bottom:10px;text-shadow:0 2px 6px rgba(0,0,0,.4)'>★ LUCKY SLOTS ★</div>";var row=document.createElement("div");row.style.cssText="display:flex;justify-content:center;gap:8px;position:relative";m.appendChild(row);
+ var strips=[];for(var i=0;i<3;i++){var w=document.createElement("div");w.style.cssText="width:"+H+"px;height:"+H+"px;overflow:hidden;border-radius:14px;background:linear-gradient(#e9e9f2,#fff 30%,#fff 70%,#d9d9e6);box-shadow:inset 0 6px 10px rgba(0,0,0,.25),inset 0 -6px 10px rgba(0,0,0,.2)";
+  var s=document.createElement("div");s.style.cssText="will-change:transform";w.appendChild(s);row.appendChild(w);strips.push(s);fill(s,[last[i]])}
+ var line=document.createElement("div");line.style.cssText="position:absolute;left:-4px;right:-4px;top:50%;height:2px;background:rgba(255,60,80,.55)";row.appendChild(line);
+ function fill(s,arr){s.innerHTML="";arr.forEach(function(x){var d=document.createElement("div");d.textContent=x;d.style.cssText="height:"+H+"px;line-height:"+H+"px;font-size:54px";s.appendChild(d)})}
+ var msg=box(g);
+ betPick(g,10,function(v){bet=v});
+ var sp=btn("🎰 КРУТИТЬ","",function(){if(spinning)return;api("slots",{bet:bet},function(j){if(!j.ok)return err(msg,j);spinning=true;msg.innerHTML="";m.style.boxShadow="0 8px 24px rgba(60,20,140,.5),inset 0 0 0 4px #ffd34d";
+   j.reels.forEach(function(f,i){var s=strips[i],arr=[last[i]];for(var k=0;k<18+i*8;k++)arr.push(SY[Math.random()*6|0]);arr.push(f);fill(s,arr);s.style.transition="none";s.style.transform="translateY(0)";void s.offsetHeight;
+    s.style.transition="transform "+(1.3+i*.55)+"s cubic-bezier(.15,.75,.25,1)";s.style.transform="translateY(-"+((arr.length-1)*H)+"px)";last[i]=f});
+   setTimeout(function(){spinning=false;if(j.win>0)m.style.boxShadow="0 0 40px 8px rgba(255,211,77,.85),inset 0 0 0 4px #ffd34d";msg.innerHTML="<div class='card' style='text-align:center;font-size:18px'>"+(j.win>j.mult*0&&j.win>0?"🎉 Выигрыш: <b>"+j.win+"</b> (×"+j.mult+")":"Не повезло")+" · баланс "+j.me.b+"</div>"},2700)})});
+ sp.style.cssText="width:100%;font-size:20px;padding:14px;margin-top:6px";g.appendChild(sp);g.insertAdjacentHTML("beforeend",RESP)};
 R.roulette=function(el){var g=head2(el,"🎡 Рулетка","Ставь на цвет, чёт/нечет, половину, дюжину или число. Ноль проигрывает по внешним ставкам.");var amt=10,bets=[];
  g.innerHTML="";bar(g);var res=box(g);var list=box(g);
  function show(){list.innerHTML="<div class='mut'>Ставки: "+(bets.length?bets.map(function(b){return b.t+":"+b.v+"="+b.amt}).join(", "):"нет")+"</div>"}
@@ -994,7 +1041,8 @@ var oldTrain4=R.train;
 R.train=function(el){oldTrain4(el);var h=document.createElement("h2");h.textContent="🌐 Онлайн и казино";el.appendChild(h);
  var c=document.createElement("div");c.className="card item";c.innerHTML="<div class='n' style='font-size:22px'>🌐</div><div><b>Онлайн, казино, прогнозы</b><div class='mut'>Игры против людей на очки, рейтинг</div></div>";c.onclick=function(){tap();go("online")};el.appendChild(c)};
 var oldHome4=R.home;
-R.home=function(el){oldHome4(el);var c=document.createElement("div");c.className="card item";c.innerHTML="<div class='n' style='font-size:22px'>🌐</div><div><b>Онлайн: игры, казино, рейтинг</b><div class='mut'>Очки за учёбу — трать на игры</div></div>";c.onclick=function(){tap();go("online")};el.insertBefore(c,el.children[2])};
+R.home=function(el){oldHome4(el);var c=document.createElement("div");c.className="card item";c.innerHTML="<div class='n' style='font-size:22px'>🌐</div><div><b>Онлайн: игры, казино, рейтинг</b><div class='mut'>Очки за учёбу — трать на игры</div></div>";c.onclick=function(){tap();go("online")};el.insertBefore(c,el.children[2]);
+ var c2=document.createElement("div");c2.className="card item";c2.innerHTML="<div class='n' style='font-size:22px'>👥</div><div><b>Игры на двоих</b><div class='mut'>Лобби со столами: покер, шахматы, дурак…</div></div>";c2.onclick=function(){tap();go("lobby")};el.insertBefore(c2,el.children[2])};
 
 /* ---------- init ---------- */
 function init(){
